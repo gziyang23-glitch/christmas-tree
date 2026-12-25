@@ -1,7 +1,7 @@
 // ============================================================
 // app.js — MediaPipe 手势识别 + 全部 UI 交互
 // ============================================================
-import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, pulsePhoto, pickPhotoAtClient, toggleClickZoom, clearClickZoom, getClickZoomId } from "./main.js";
+import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, pulsePhoto, pickPhotoAtClient, toggleClickZoom, clearClickZoom, getClickZoomId, setBloomLevel, getBloomLevel } from "./main.js";
 import { HandLandmarker, FilesetResolver } from "./vendor/mediapipe/vision_bundle.mjs";
 import { gesture, photos, bus } from "./store.js";
 import { recognize, applyTakeover, updateTrainer, initTrainer, showTrainer, resetRecognition, setPreviewMode, togglePreviewMode, config as learnConfig } from "./gesture-learn.js";
@@ -67,6 +67,11 @@ const els = {
   wishQuoteEn: $("wish-quote-en"),
   cinemaBtn: $("cinema-btn"),
   cinemaExit: $("cinema-exit"),
+  bloomBtn: $("bloom-btn"),
+  bloomPop: $("bloom-pop"),
+  bloomRange: $("bloom-range"),
+  bloomValue: $("bloom-value"),
+  bloomReset: $("bloom-reset"),
   welcomeCard: $("welcome-card"),
   welcomeClose: $("welcome-close"),
 };
@@ -1219,6 +1224,44 @@ els.cinemaBtn.addEventListener("click", () => {
 });
 els.cinemaExit.addEventListener("click", exitCinema);
 
+/* ---- 辉光亮度：顶栏「辉光」按钮 → 小面板滑块（localStorage 记住） ---- */
+const BLOOM_KEY = "xmas-bloom-level";
+function readBloomLevel() {
+  try {
+    const v = parseFloat(localStorage.getItem(BLOOM_KEY));
+    return Number.isFinite(v) ? Math.min(2, Math.max(0, v)) : 1;
+  } catch (e) { return 1; }
+}
+function paintBloomUI(level) {
+  const pct = Math.round(level * 100);
+  els.bloomRange.value = String(pct);
+  els.bloomValue.textContent = pct + "%";
+}
+function applyBloomLevel(level) {
+  const v = setBloomLevel(level);
+  paintBloomUI(v);
+  return v;
+}
+function saveBloomLevel(level) {
+  try { localStorage.setItem(BLOOM_KEY, String(level)); } catch (e) { /* 忽略 */ }
+}
+applyBloomLevel(readBloomLevel());
+els.bloomBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  els.bloomPop.classList.toggle("is-open");
+});
+els.bloomRange.addEventListener("input", () => {
+  saveBloomLevel(applyBloomLevel(Number(els.bloomRange.value) / 100));
+});
+els.bloomReset.addEventListener("click", () => {
+  saveBloomLevel(applyBloomLevel(1));
+});
+document.addEventListener("pointerdown", (e) => {
+  if (!els.bloomPop.classList.contains("is-open")) return;
+  if (els.bloomPop.contains(e.target) || els.bloomBtn.contains(e.target)) return;
+  els.bloomPop.classList.remove("is-open");
+});
+
 els.fullscreen.addEventListener("click", async () => {
   try {
     if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
@@ -1275,7 +1318,8 @@ requestAnimationFrame(function idleDraw() {
 // 键盘快捷：Esc 关闭大图 / 面板
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  if (els.dedicationEditor.classList.contains("is-open")) closeDedicationEditor();
+  if (els.bloomPop.classList.contains("is-open")) els.bloomPop.classList.remove("is-open");
+  else if (els.dedicationEditor.classList.contains("is-open")) closeDedicationEditor();
   else if (viewerState.open) closeViewer();
   else if (els.memoryPanel.classList.contains("is-open")) closeMemory();
   else if (learnConfig.previewMode) exitCinema();

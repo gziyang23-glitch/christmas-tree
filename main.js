@@ -22,6 +22,11 @@ let ringGroup;
 let topStarGroup, topStarLight, topStarGlow;
 let photoObjects = [];
 let composer, bloomPass;
+let bloomLevel = 1;            // 辉光强度倍率（0–2，1 = 原来的默认观感）
+
+// 圣诞礼物盒：树脚下的礼盒
+let giftGroup;
+const giftMaterials = [];
 
 // 捏合手势放大照片：当前被放大的照片 id 与 0→1 的平滑进度
 let pinchZoomId = null;
@@ -489,6 +494,62 @@ function buildSnow() {
   scene.add(snowPoints);
 }
 
+/* ---- 圣诞礼物盒：树脚一圈包好的礼物 ---- */
+function giftMat(color, emissive, emissiveIntensity = 0.3) {
+  const m = new THREE.MeshStandardMaterial({
+    color, emissive, emissiveIntensity,
+    roughness: 0.62, metalness: 0.08,
+    transparent: true, opacity: 1,
+  });
+  giftMaterials.push(m);
+  return m;
+}
+
+function makeGiftBox(w, h, d, bodyColor, emissiveColor, ribbonColor) {
+  const g = new THREE.Group();
+  const bodyMat = giftMat(bodyColor, emissiveColor, 0.3);
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bodyMat));
+  // 盒盖：略宽一圈，像真的礼物盒
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(w * 1.06, h * 0.2, d * 1.06), bodyMat);
+  lid.position.y = h * 0.5 - h * 0.1;
+  g.add(lid);
+  // 缎带十字：两条薄片绕盒子
+  const ribbonMat = giftMat(ribbonColor, ribbonColor, 0.55);
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, h * 1.01, Math.min(w, d) * 0.16), ribbonMat));
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(Math.min(w, d) * 0.16, h * 1.01, d * 1.02), ribbonMat));
+  // 蝴蝶结：两片小椭圆 + 中心结
+  const bowMat = giftMat(ribbonColor, ribbonColor, 0.65);
+  const loopGeo = new THREE.SphereGeometry(h * 0.13, 8, 6);
+  const loopL = new THREE.Mesh(loopGeo, bowMat);
+  loopL.scale.set(1.45, 0.5, 0.9); loopL.position.set(-h * 0.19, h * 0.5 + h * 0.14, 0); loopL.rotation.z = 0.35;
+  const loopR = loopL.clone(); loopR.position.x = h * 0.19; loopR.rotation.z = -0.35;
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(h * 0.075, 8, 6), bowMat);
+  knot.position.set(0, h * 0.5 + h * 0.13, 0);
+  g.add(loopL, loopR, knot);
+  return g;
+}
+
+function buildGifts() {
+  giftGroup = new THREE.Group();
+  const groundY = TREE_BOTTOM - 0.15;
+  const layout = [
+    { a: 0.40, r: 4.55, w: 1.05, h: 0.82, d: 1.05, rot: 0.30, body: 0x9b2434, glow: 0x5a1018, ribbon: 0xe8b84e },
+    { a: 1.95, r: 4.95, w: 1.20, h: 0.95, d: 1.00, rot: -0.45, body: 0x1e5f3e, glow: 0x0c2a1a, ribbon: 0xe8b84e },
+    { a: 3.25, r: 4.30, w: 0.86, h: 0.70, d: 0.86, rot: 0.20, body: 0xa8402a, glow: 0x52200f, ribbon: 0xf0cf7d },
+    { a: 4.55, r: 4.80, w: 1.08, h: 0.88, d: 1.08, rot: 0.70, body: 0x2a6a48, glow: 0x0e3222, ribbon: 0xe8b84e },
+    { a: 5.65, r: 4.45, w: 0.78, h: 0.62, d: 0.78, rot: -0.30, body: 0x8c1f2d, glow: 0x4d0f17, ribbon: 0xf0cf7d },
+  ];
+  for (const it of layout) {
+    const box = makeGiftBox(it.w, it.h, it.d, it.body, it.glow, it.ribbon);
+    box.position.set(Math.cos(it.a) * it.r, groundY + it.h / 2, Math.sin(it.a) * it.r);
+    box.rotation.y = it.rot;
+    giftGroup.add(box);
+  }
+  // 场景原来只有树顶星一盏点光，树脚太远；补一盏柔和环境光（只影响 MeshStandard 的礼物盒）
+  scene.add(new THREE.AmbientLight(0xffe9c8, 0.55));
+  treeRoot.add(giftGroup);
+}
+
 /* ============================================================
    四、照片（相框 + 光晕 + 各自出场动效）
    ============================================================ */
@@ -750,6 +811,12 @@ function animate() {
   topStarGlow.scale.setScalar(3.0 + pulse * 0.5);
   topStarGroup.rotation.z = Math.sin(time * 0.5) * 0.06;
 
+  // 礼物盒：跟随整体淡出（OK 文案时一起隐去）
+  if (giftGroup) {
+    for (const m of giftMaterials) m.opacity = fadeCur;
+    giftGroup.visible = fadeCur > 0.02;
+  }
+
   updatePhotos(time, fadeCur);
   controls.update();
   composer.render();
@@ -761,15 +828,26 @@ function animate() {
 /** 屏幕越大，同样的 bloom 强度越糊成一片 —— 桌面单独压一档，手机保持原样 */
 function applyBloomProfile() {
   if (!bloomPass) return;
+  let strength, radius, threshold;
   if (window.innerWidth >= 1024) {
-    bloomPass.strength = 0.22;
-    bloomPass.radius = 0.35;
-    bloomPass.threshold = 0.62;
+    strength = 0.22; radius = 0.35; threshold = 0.62;
   } else {
-    bloomPass.strength = 0.7;
-    bloomPass.radius = 0.6;
-    bloomPass.threshold = 0.35;
+    strength = 0.7; radius = 0.6; threshold = 0.35;
   }
+  bloomPass.strength = strength * bloomLevel;
+  bloomPass.radius = radius;
+  bloomPass.threshold = threshold;
+}
+
+/** 辉光强度用户倍率：0–2（1 = 屏宽默认观感）。app.js 的「辉光」面板调用它 */
+export function setBloomLevel(v) {
+  const n = Number(v);
+  bloomLevel = clamp(Number.isFinite(n) ? n : 1, 0, 2);
+  applyBloomProfile();
+  return bloomLevel;
+}
+export function getBloomLevel() {
+  return bloomLevel;
 }
 
 export function bootScene() {
@@ -818,6 +896,7 @@ export function bootScene() {
   buildGroundRings();
   buildTopStar();
   buildSnow();
+  buildGifts();
 
   // 照片由 app.js 在启动时从 /api/photos 自动加载，这里不再塞默认示例图。
   // 若调用方已提前 addPhoto（如 localStorage 恢复），则正常创建其 3D 对象。
