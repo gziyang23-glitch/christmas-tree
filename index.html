@@ -102,6 +102,13 @@
         </svg>
         <span>净屏观赏</span>
       </button>
+      <span class="action-rule"></span>
+      <button class="icon-btn icon-btn--wide" id="music-btn" title="背景音乐：播放圣诞经典曲目" aria-label="背景音乐" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>
+        </svg>
+        <span>音乐</span>
+      </button>
     </nav>
   </header>
 
@@ -118,6 +125,28 @@
       <span>亮</span>
     </div>
   </div>
+
+  <!-- ============ 背景音乐面板（顶栏「音乐」按钮 → 小面板） ============ -->
+  <div class="music-pop" id="music-pop" role="group" aria-label="背景音乐">
+    <div class="music-pop__head">
+      <span>圣诞经典</span>
+      <b id="music-track">—</b>
+    </div>
+    <div class="music-pop__now" id="music-now">点「播放」开始 · 循环歌单</div>
+    <div class="music-pop__row">
+      <button id="music-play" type="button">播放</button>
+      <button id="music-next" type="button">下一首</button>
+    </div>
+    <input type="range" id="music-volume" min="0" max="100" step="5" value="60" aria-label="音乐音量">
+    <div class="music-pop__foot">
+      <span>静音</span>
+      <span id="music-volume-value">60%</span>
+      <span>最大</span>
+    </div>
+  </div>
+
+  <!-- ============ 背景音乐：三首古典圣诞曲循环播放 ============ -->
+  <audio id="bgm-audio" preload="none"></audio>
 
   <!-- ============ 手势状态提示 ============ -->
   <div class="gesture-pill" id="gesture-pill">

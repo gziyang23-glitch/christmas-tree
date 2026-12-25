@@ -72,6 +72,15 @@ const els = {
   bloomRange: $("bloom-range"),
   bloomValue: $("bloom-value"),
   bloomReset: $("bloom-reset"),
+  musicBtn: $("music-btn"),
+  musicPop: $("music-pop"),
+  musicPlay: $("music-play"),
+  musicNext: $("music-next"),
+  musicVolume: $("music-volume"),
+  musicVolumeValue: $("music-volume-value"),
+  musicTrack: $("music-track"),
+  musicNow: $("music-now"),
+  bgmAudio: $("bgm-audio"),
   welcomeCard: $("welcome-card"),
   welcomeClose: $("welcome-close"),
 };
@@ -179,6 +188,10 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "p" || e.key === "P") {
     const on = togglePreviewMode();
     showToast(on ? "净屏观赏 · 树仍随手而动（点右上「退出观赏」或按 P 返回）" : "已退出净屏观赏", 2000);
+  }
+  if (e.key === "m" || e.key === "M") {
+    toggleMusic();
+    showToast(els.bgmAudio.paused ? "背景音乐已暂停" : "背景音乐已播放", 1600);
   }
 });
 
@@ -1149,6 +1162,7 @@ function enterExperience(withCamera) {
   els.cameraPanel.classList.toggle("is-visible", withCamera);
   els.cameraPanel.classList.toggle("is-collapsed", !withCamera);
   setTimeout(() => { els.intro.style.display = "none"; }, 1000);
+  startBackgroundMusic();     // 进入即播圣诞经典背景乐（用户点过进入，算一次手势，允许播放）
   showWelcomeOnce();
 }
 
@@ -1268,6 +1282,102 @@ document.addEventListener("pointerdown", (e) => {
   els.bloomPop.classList.remove("is-open");
 });
 
+/* ---- 背景音乐：圣诞经典曲目，进入后自动播放、歌单循环 ---- */
+const MUSIC_VOLUME_KEY = "xmas-music-volume";
+const MUSIC_ON_KEY = "xmas-music-on";
+const MUSIC_TRACKS = [
+  { src: "./audio/jingle-bells.mp3", title: "Jingle Bells", by: "Kevin MacLeod · CC BY 3.0" },
+  { src: "./audio/silent-night.mp3", title: "Silent Night", by: "Kevin MacLeod · CC BY 3.0" },
+  { src: "./audio/joy-to-the-world.mp3", title: "Joy to the World", by: "公有领域" },
+];
+let musicIndex = 0;
+let musicOn = true;
+try { musicOn = localStorage.getItem(MUSIC_ON_KEY) !== "0"; } catch (e) { /* 忽略 */ }
+let musicVolume = 0.6;
+try {
+  const v = parseFloat(localStorage.getItem(MUSIC_VOLUME_KEY));
+  if (Number.isFinite(v)) musicVolume = Math.min(1, Math.max(0, v));
+} catch (e) { /* 忽略 */ }
+
+function paintMusicUI() {
+  const playing = !els.bgmAudio.paused && !els.bgmAudio.ended;
+  els.musicPlay.textContent = playing ? "暂停" : "播放";
+  els.musicBtn.classList.toggle("is-active", playing);
+  els.musicBtn.setAttribute("aria-pressed", playing ? "true" : "false");
+  const t = MUSIC_TRACKS[musicIndex];
+  els.musicTrack.textContent = t ? t.title : "—";
+  els.musicNow.textContent = t ? `${t.title} · ${t.by}` : "";
+  els.musicVolume.value = String(Math.round(musicVolume * 100));
+  els.musicVolumeValue.textContent = Math.round(musicVolume * 100) + "%";
+}
+function loadMusicTrack(i) {
+  musicIndex = (i + MUSIC_TRACKS.length) % MUSIC_TRACKS.length;
+  els.bgmAudio.src = MUSIC_TRACKS[musicIndex].src;
+  els.bgmAudio.volume = musicVolume;
+  paintMusicUI();
+}
+function playMusic() {
+  if (!els.bgmAudio.src) loadMusicTrack(musicIndex);
+  els.bgmAudio.volume = musicVolume;
+  const p = els.bgmAudio.play();
+  if (p && p.catch) p.catch(() => { /* 浏览器可能拦截自动播放，等用户点「播放」 */ });
+  paintMusicUI();
+}
+function pauseMusic() { els.bgmAudio.pause(); paintMusicUI(); }
+function toggleMusic() { if (els.bgmAudio.paused) playMusic(); else pauseMusic(); }
+function startBackgroundMusic() {
+  if (!musicOn) return;
+  if (!els.bgmAudio.src) loadMusicTrack(musicIndex);
+  playMusic();
+}
+
+els.bgmAudio.addEventListener("ended", () => {
+  loadMusicTrack(musicIndex + 1);
+  if (musicOn) playMusic();
+});
+els.bgmAudio.addEventListener("play", paintMusicUI);
+els.bgmAudio.addEventListener("pause", paintMusicUI);
+
+els.musicBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const isOpen = els.musicPop.classList.toggle("is-open");
+  if (isOpen) {
+    // 顶栏在窄屏会换行，按钮位置不固定 → 以按钮的实测位置定位面板
+    const r = els.musicBtn.getBoundingClientRect();
+    els.musicPop.style.top = Math.round(r.bottom + 10) + "px";
+    els.musicPop.style.right = Math.max(12, Math.round(window.innerWidth - r.right)) + "px";
+  }
+});
+els.musicPlay.addEventListener("click", () => {
+  if (els.bgmAudio.paused) {
+    musicOn = true;
+    try { localStorage.setItem(MUSIC_ON_KEY, "1"); } catch (e) { /* 忽略 */ }
+    playMusic();
+  } else {
+    musicOn = false;
+    try { localStorage.setItem(MUSIC_ON_KEY, "0"); } catch (e) { /* 忽略 */ }
+    pauseMusic();
+  }
+});
+els.musicNext.addEventListener("click", () => {
+  loadMusicTrack(musicIndex + 1);
+  musicOn = true;
+  try { localStorage.setItem(MUSIC_ON_KEY, "1"); } catch (e) { /* 忽略 */ }
+  playMusic();
+});
+els.musicVolume.addEventListener("input", () => {
+  musicVolume = Number(els.musicVolume.value) / 100;
+  els.bgmAudio.volume = musicVolume;
+  try { localStorage.setItem(MUSIC_VOLUME_KEY, String(musicVolume)); } catch (e) { /* 忽略 */ }
+  els.musicVolumeValue.textContent = Math.round(musicVolume * 100) + "%";
+});
+document.addEventListener("pointerdown", (e) => {
+  if (!els.musicPop.classList.contains("is-open")) return;
+  if (els.musicPop.contains(e.target) || els.musicBtn.contains(e.target)) return;
+  els.musicPop.classList.remove("is-open");
+});
+paintMusicUI();
+
 els.fullscreen.addEventListener("click", async () => {
   try {
     if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
@@ -1325,6 +1435,7 @@ requestAnimationFrame(function idleDraw() {
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (els.bloomPop.classList.contains("is-open")) els.bloomPop.classList.remove("is-open");
+  else if (els.musicPop.classList.contains("is-open")) els.musicPop.classList.remove("is-open");
   else if (els.dedicationEditor.classList.contains("is-open")) closeDedicationEditor();
   else if (viewerState.open) closeViewer();
   else if (els.memoryPanel.classList.contains("is-open")) closeMemory();

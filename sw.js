@@ -1,8 +1,9 @@
 // SeaWish Service Worker — 离线优先：首次访问后整个站点进缓存，断网也能看树
-const CACHE = 'seawish-v7';
+const CACHE = 'seawish-v8';
 const CORE = [
   './', './index.html', './styles.css', './app.js', './main.js', './store.js', './gesture-learn.js',
   './photos.json', './manifest.webmanifest',
+  './audio/jingle-bells.mp3', './audio/silent-night.mp3', './audio/joy-to-the-world.mp3',
   './icons/icon-192.png', './icons/icon-512.png',
   './vendor/three/three.module.js', './vendor/three/OrbitControls.js', './vendor/three/RoomEnvironment.js',
   './vendor/three/postprocessing/EffectComposer.js', './vendor/three/postprocessing/RenderPass.js',
