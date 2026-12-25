@@ -1248,7 +1248,13 @@ function saveBloomLevel(level) {
 applyBloomLevel(readBloomLevel());
 els.bloomBtn.addEventListener("click", (e) => {
   e.stopPropagation();
-  els.bloomPop.classList.toggle("is-open");
+  const isOpen = els.bloomPop.classList.toggle("is-open");
+  if (isOpen) {
+    // 顶栏在窄屏会换行，按钮位置不固定 → 以按钮的实测位置定位面板
+    const r = els.bloomBtn.getBoundingClientRect();
+    els.bloomPop.style.top = Math.round(r.bottom + 10) + "px";
+    els.bloomPop.style.right = Math.max(12, Math.round(window.innerWidth - r.right)) + "px";
+  }
 });
 els.bloomRange.addEventListener("input", () => {
   saveBloomLevel(applyBloomLevel(Number(els.bloomRange.value) / 100));

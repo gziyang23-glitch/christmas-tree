@@ -1,5 +1,5 @@
 // SeaWish Service Worker — 离线优先：首次访问后整个站点进缓存，断网也能看树
-const CACHE = 'seawish-v5';
+const CACHE = 'seawish-v6';
 const CORE = [
   './', './index.html', './styles.css', './app.js', './main.js', './store.js', './gesture-learn.js',
   './photos.json', './manifest.webmanifest',

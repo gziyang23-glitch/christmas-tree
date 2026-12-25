@@ -1926,10 +1926,16 @@ textarea:focus {
   .topbar {
     padding-left: 27px;
     padding-right: 26px;
+    flex-wrap: wrap;
+    row-gap: 8px;
   }
 
   .masthead h1 {
     font-size: 34px;
+  }
+
+  .top-actions {
+    margin-left: auto;
   }
 
   .tagline {
@@ -1977,6 +1983,8 @@ textarea:focus {
 @media (max-width: 720px) {
   .topbar {
     padding: max(18px, env(safe-area-inset-top)) 16px 0;
+    flex-wrap: wrap;
+    row-gap: 8px;
   }
 
   .brand-mark {
@@ -2001,6 +2009,7 @@ textarea:focus {
   .top-actions {
     height: 40px;
     padding: 3px;
+    margin-left: auto;
   }
 
   .icon-btn {
@@ -3130,5 +3139,5 @@ textarea:focus {
 .bloom-pop__foot button:hover { color: var(--gold-bright); }
 
 @media (max-width: 720px) {
-  .bloom-pop { top: 64px; right: 16px; width: 208px; }
+  .bloom-pop { top: calc(max(18px, env(safe-area-inset-top)) + 190px); right: 16px; width: 208px; }
 }
