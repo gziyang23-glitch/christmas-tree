@@ -4,6 +4,10 @@
 // ============================================================
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { EffectComposer } from "./vendor/three/postprocessing/EffectComposer.js";
+import { RenderPass } from "./vendor/three/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "./vendor/three/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "./vendor/three/postprocessing/OutputPass.js";
 import { gesture, photos, bus, nextPhotoId } from "./store.js";
 
 console.log("✅ main.js loaded (螺旋发光粒子版)");
@@ -17,8 +21,16 @@ let treePoints, treeUniforms;
 let ringGroup;
 let heartGroup, heartLight, heartGlow;
 let photoObjects = [];
+let composer, bloomPass;
+
+// 捏合手势放大照片：当前被放大的照片 id 与 0→1 的平滑进度
+let pinchZoomId = null;
+let pinchZoomT = 0;
+const ZOOM_DIST = 4.2;
 
 const _v = new THREE.Vector3();
+const _zoomDir = new THREE.Vector3();
+const _zoomTarget = new THREE.Vector3();
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -505,6 +517,27 @@ export function getScreenPhotos() {
     };
   }).filter(p => p.visible);
 }
+
+/** 屏幕坐标 (nx, ny)（0..1 归一化）最近的一张照片 */
+function pickPinchPhoto(nx = 0.5, ny = 0.5) {
+  if (!photoObjects.length) return null;
+  treeRoot.updateMatrixWorld(true);
+  const W = window.innerWidth, H = window.innerHeight;
+  const px = nx * W, py = ny * H;
+  let best = null, bestD = Infinity;
+  for (const o of photoObjects) {
+    _v.copy(o.group.position);
+    treeRoot.localToWorld(_v);
+    _v.project(camera);
+    if (_v.z >= 1) continue;
+    const sx = (_v.x * 0.5 + 0.5) * W;
+    const sy = (-_v.y * 0.5 + 0.5) * H;
+    const d = Math.hypot(sx - px, sy - py);
+    if (d < bestD) { bestD = d; best = o; }
+  }
+  return best;
+}
+
 export function highlightPhoto(id, on) {
   const o = photoObjects.find(x => x.id === id);
   if (o) o.highlightTarget = on ? 1 : 0;
@@ -539,12 +572,33 @@ function updatePhotos(time, fade = 1) {
       lerp(o.ty, o.sy, k) + oy + bob,
       lerp(o.tz, o.sz, k)
     );
-    o.group.scale.setScalar(s * (1 + 0.35 * o.highlight));
+    let sc = s * (1 + 0.35 * o.highlight);
+    let rotY = o.baseRotY + ry, rotZ = rz;
+
+    // 捏合放大：选中的照片飞到镜头前，其余照片变暗
+    const zt = pinchZoomId === o.id ? pinchZoomT : 0;
+    if (zt > 0.001) {
+      camera.getWorldDirection(_zoomDir);
+      _zoomTarget.copy(camera.position).addScaledVector(_zoomDir, ZOOM_DIST);
+      treeRoot.worldToLocal(_zoomTarget);
+      const visH = 2 * ZOOM_DIST * Math.tan((camera.fov * Math.PI / 180) / 2);
+      const visW = visH * camera.aspect;
+      const zoomScale = Math.min(0.62 * visH, 0.8 * visW) / 1.02 / Math.max(treeRoot.scale.x, 1e-3);
+      o.group.position.set(
+        lerp(o.group.position.x, _zoomTarget.x, zt),
+        lerp(o.group.position.y, _zoomTarget.y, zt),
+        lerp(o.group.position.z, _zoomTarget.z, zt)
+      );
+      sc = lerp(sc, zoomScale, zt);
+      rotY *= 1 - zt; rotZ *= 1 - zt;
+    }
+    o.group.scale.setScalar(sc);
     o.group.lookAt(camera.position);
-    o.group.rotateY(o.baseRotY + ry);
-    o.group.rotateZ(rz);
-    o.plane.material.opacity = opa * fade;
-    o.halo.material.opacity = ((0.28 + 0.14 * Math.sin(time * 1.8 + o.phase)) * opa + o.highlight * 0.45) * fade;
+    o.group.rotateY(rotY);
+    o.group.rotateZ(rotZ);
+    const dim = (pinchZoomId !== null && pinchZoomId !== o.id) ? 1 - 0.72 * pinchZoomT : 1;
+    o.plane.material.opacity = opa * fade * dim;
+    o.halo.material.opacity = ((0.28 + 0.14 * Math.sin(time * 1.8 + o.phase)) * opa + o.highlight * 0.45) * fade * dim;
   }
 }
 
@@ -559,6 +613,15 @@ function animate() {
   if (gesture.pinch) target = Math.max(target, 0.9);   // 捏合：保持散开
   if (gesture.ok) target = 1;                          // OK：粒子彻底四散
   spreadCur += (target - spreadCur) * (1 - Math.exp(-dt * 4.2));
+
+  // 捏合：把离捏合点最近的一张照片放大到镜头前（松手回位）
+  const pinching = gesture.pinch && !gesture.ok && gesture.handPresent;
+  if (pinching && pinchZoomId === null) {
+    const picked = pickPinchPhoto(gesture.pinchX, gesture.pinchY);
+    if (picked) pinchZoomId = picked.id;
+  }
+  pinchZoomT += ((pinching && pinchZoomId !== null ? 1 : 0) - pinchZoomT) * (1 - Math.exp(-dt * 6));
+  if (!pinching && pinchZoomT < 0.02) pinchZoomId = null;
 
   // 整体淡出：OK 文案展示期间粒子几乎隐去，让文案成为绝对主角
   let fadeTarget = 1;
@@ -578,7 +641,7 @@ function animate() {
   // 更新 shader uniform（位置插值全在 GPU）
   treeUniforms.uSpread.value = spreadCur;
   treeUniforms.uTime.value = time;
-  treeUniforms.uFade.value = fadeCur;
+  treeUniforms.uFade.value = fadeCur * (1 - 0.55 * pinchZoomT);
 
   // 光环随散开淡入并反向缓慢旋转（跟随整体淡出）
   ringGroup.children.forEach(r => {
@@ -595,7 +658,7 @@ function animate() {
 
   updatePhotos(time, fadeCur);
   controls.update();
-  renderer.render(scene, camera);
+  composer.render();
 }
 
 /* ============================================================
@@ -629,6 +692,13 @@ export function bootScene() {
   controls.maxPolarAngle = Math.PI * 0.88;
   controls.target.set(0, 0.4, 0);
 
+  // —— Bloom 辉光后期：RenderPass → UnrealBloomPass → OutputPass（补 ACES + sRGB）——
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.7, 0.6, 0.35);
+  composer.addPass(bloomPass);
+  composer.addPass(new OutputPass());
+
   clock = new THREE.Clock();
 
   treeRoot = new THREE.Group();
@@ -648,6 +718,10 @@ export function bootScene() {
     camera.position.setLength(fitCameraDistance());
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight, false);
+    if (composer) {
+      composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      composer.setSize(window.innerWidth, window.innerHeight);
+    }
     if (treeUniforms) treeUniforms.uDpr.value = Math.min(window.devicePixelRatio || 1, 2);
   });
 

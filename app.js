@@ -784,7 +784,7 @@ function updateHUD() {
     idle: ["等待手势", "张开手掌，让树在光里舒展", 0.15],
     fist: ["握拳 · 聚合", "星光收拢，化作一棵圣诞树", 1 - gesture.openness],
     open: ["张开 · 绽放", "双手开合，缩放并扩散这棵树", gesture.openness],
-    pinch: ["捏合 · 悬浮", "星光悬停散开，看着这棵树", 0.9],
+    pinch: ["捏合 · 放大", "捏住照片，拉近眼前", 0.9],
     spin: ["旋掌 · 转动", "顺 / 逆时针转动手掌，让树旋转", 0.7],
     point: ["指尖 · 牵引", "食指牵引星光，让光随笔尖流动", 1],
     ok: ["OK · 心愿", "星光四散，一句只给你的话", 1],
@@ -794,9 +794,8 @@ function updateHUD() {
   els.gestureSub.textContent = label[1];
   els.gestureMeter.style.transform = `scaleX(${clamp(label[2], 0.08, 1)})`;
 
-  const dockMode = gesture.mode === "pinch" ? "point" : gesture.mode;
   els.gestureDock.querySelectorAll(".gesture-item").forEach(item => {
-    item.classList.toggle("is-active", item.dataset.gesture === dockMode);
+    item.classList.toggle("is-active", item.dataset.gesture === gesture.mode);
   });
 
   els.handCount.textContent = gesture.handCount + " / 2";

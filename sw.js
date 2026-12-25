@@ -1,10 +1,16 @@
 // SeaWish Service Worker — 离线优先：首次访问后整个站点进缓存，断网也能看树
-const CACHE = 'seawish-v2';
+const CACHE = 'seawish-v3';
 const CORE = [
   './', './index.html', './styles.css', './app.js', './main.js', './store.js', './gesture-learn.js',
   './photos.json', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png',
   './vendor/three/three.module.js', './vendor/three/OrbitControls.js', './vendor/three/RoomEnvironment.js',
+  './vendor/three/postprocessing/EffectComposer.js', './vendor/three/postprocessing/RenderPass.js',
+  './vendor/three/postprocessing/UnrealBloomPass.js', './vendor/three/postprocessing/OutputPass.js',
+  './vendor/three/postprocessing/ShaderPass.js', './vendor/three/postprocessing/MaskPass.js',
+  './vendor/three/postprocessing/Pass.js',
+  './vendor/three/shaders/CopyShader.js', './vendor/three/shaders/LuminosityHighPassShader.js',
+  './vendor/three/shaders/OutputShader.js',
   './vendor/mediapipe/vision_bundle.mjs',
   './vendor/mediapipe/wasm/vision_wasm_internal.js',
   './vendor/mediapipe/wasm/vision_wasm_internal.wasm',
