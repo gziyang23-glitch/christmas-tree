@@ -1,0 +1,28 @@
+{
+ "photos": [
+  {
+   "url": "./photos/01.jpg",
+   "name": "第1张"
+  },
+  {
+   "url": "./photos/02.jpg",
+   "name": "第2张"
+  },
+  {
+   "url": "./photos/03.jpg",
+   "name": "第3张"
+  },
+  {
+   "url": "./photos/04.jpg",
+   "name": "第4张"
+  },
+  {
+   "url": "./photos/05.jpg",
+   "name": "第5张"
+  },
+  {
+   "url": "./photos/06.jpg",
+   "name": "第6张"
+  }
+ ]
+}
