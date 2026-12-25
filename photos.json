@@ -23,6 +23,30 @@
   {
    "url": "./photos/06.jpg",
    "name": "第6张"
+  },
+  {
+   "url": "./photos/07.jpg",
+   "name": "第7张"
+  },
+  {
+   "url": "./photos/08.jpg",
+   "name": "第8张"
+  },
+  {
+   "url": "./photos/09.jpg",
+   "name": "第9张"
+  },
+  {
+   "url": "./photos/10.jpg",
+   "name": "第10张"
+  },
+  {
+   "url": "./photos/11.jpg",
+   "name": "第11张"
+  },
+  {
+   "url": "./photos/12.jpg",
+   "name": "第12张"
   }
  ]
 }
