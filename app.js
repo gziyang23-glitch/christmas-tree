@@ -1,7 +1,7 @@
 // ============================================================
 // app.js — MediaPipe 手势识别 + 全部 UI 交互
 // ============================================================
-import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, pulsePhoto } from "./main.js";
+import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, pulsePhoto, pickPhotoAtClient, toggleClickZoom, clearClickZoom, getClickZoomId } from "./main.js";
 import { HandLandmarker, FilesetResolver } from "./vendor/mediapipe/vision_bundle.mjs";
 import { gesture, photos, bus } from "./store.js";
 import { recognize, applyTakeover, updateTrainer, initTrainer, showTrainer, resetRecognition, setPreviewMode, togglePreviewMode, config as learnConfig } from "./gesture-learn.js";
@@ -1279,6 +1279,24 @@ document.addEventListener("keydown", (e) => {
   else if (viewerState.open) closeViewer();
   else if (els.memoryPanel.classList.contains("is-open")) closeMemory();
   else if (learnConfig.previewMode) exitCinema();
+  else if (getClickZoomId() !== null) clearClickZoom();
+});
+
+/* ---- 点击 3D 照片 → 放大到镜头前（再点一次 / Esc / 点空白收回） ---- */
+const sceneCanvas = $("scene-canvas");
+let canvasDown = null;
+sceneCanvas.addEventListener("pointerdown", (e) => {
+  canvasDown = { x: e.clientX, y: e.clientY, t: performance.now() };
+});
+sceneCanvas.addEventListener("pointerup", (e) => {
+  if (!canvasDown) return;
+  const dx = e.clientX - canvasDown.x, dy = e.clientY - canvasDown.y;
+  const moved = Math.hypot(dx, dy), dt = performance.now() - canvasDown.t;
+  canvasDown = null;
+  if (moved > 8 || dt > 600) return;   // 拖动旋转 / 长按不算点击
+  const id = pickPhotoAtClient(e.clientX, e.clientY);
+  if (id !== null) toggleClickZoom(id);
+  else clearClickZoom();
 });
 
 console.log("✅ 全部交互已绑定");
